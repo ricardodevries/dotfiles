@@ -1,15 +1,39 @@
 // Zed settings
 
 {
+  "ui_font_size": 16.0,
+  "auto_update": false,
+  "suggest_extensions": false,
+  "agent_servers": {
+    "codex-acp": {
+      "default_config_options": {
+        "model": "gpt-6.1-sol",
+        "mode": "agent"
+      },
+      "type": "registry"
+    },
+    "claude-acp": {
+      "default_config_options": {
+        "mode": "bypassPermissions",
+        "effort": "medium"
+      },
+      "type": "registry"
+    }
+  },
   "project_panel": {
     "dock": "left",
     "default_width": 300,
   },
   "edit_predictions": {
+    "allow_data_collection": "no",
     "provider": "copilot",
   },
   "agent": {
-    "threads_sidebar_default_width": 360,
+    "limit_content_width": false,
+    "threads_sidebar": {
+      "position": "right",
+      "default_width": 360
+    },
     "default_width": 300,
     "tool_permissions": {
       "default": "allow",
@@ -19,26 +43,18 @@
       "allow_unsandboxed": true
     },
     "enable_feedback": false,
-    "dock": "left",
+    "dock": "right",
     "default_model": {
-      "provider": "copilot_chat",
-      "model": "gpt-6-astra",
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
       "enable_thinking": true,
-      "effort": "high",
+      "effort": "medium",
     },
     "favorite_models": [],
     "model_parameters": [],
   },
-  "icon_theme": {
-    "mode": "system",
-    "light": "VSCode Icons for Zed (Dark)",
-    "dark": "Zed (Default)"
-  },
-  "theme": {
-    "mode": "light",
-    "light": "One Light",
-    "dark": "One Dark",
-  },
+  "icon_theme": "Catppuccin Latte",
+  "theme": "One Light",
   "telemetry": {
     "diagnostics": false,
     "metrics": false,

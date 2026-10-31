@@ -14,8 +14,11 @@ alias container-prune-all='container delete --all --force && container image del
 alias mlx='source "$HOME/local-llm/.venv/bin/activate"'
 alias tmux-ai="tmux new -A -s AI"
 alias tmux-main="tmux new -A -s main"
+alias ssh="TERM=xterm-256color ssh"
 
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export BAT_THEME="Catppuccin Mocha"
+export HOMEBREW_NO_ANALYTICS=1
 
 [ -s "$HOME/.nvm/nvm.sh" ] && \. "$HOME/.nvm/nvm.sh"
 

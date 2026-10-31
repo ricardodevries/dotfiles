@@ -1,0 +1,31 @@
+font-family = "MonoLisaCode"
+font-size = 15
+font-style = Medium
+font-thicken = true
+adjust-cell-width = -10%
+adjust-cell-height = 18%
+
+window-padding-x = 5
+window-padding-y = 5
+window-padding-balance = true
+
+theme = Catppuccin Mocha
+shell-integration-features = ssh-env,ssh-terminfo
+macos-option-as-alt = true
+copy-on-select = clipboard
+mouse-hide-while-typing = true
+confirm-close-surface = false
+
+cursor-style = bar
+window-padding-color = extend
+window-inherit-working-directory = true
+link-url = true
+working-directory = home
+
+window-save-state = always
+font-feature = -calt
+cursor-style-blink = true
+scrollback-limit = 10485760
+quick-terminal-position = top
+keybind = global:cmd+backquote=toggle_quick_terminal
+shell-integration = zsh
