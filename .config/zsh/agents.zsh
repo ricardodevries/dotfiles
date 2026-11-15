@@ -55,7 +55,7 @@ _agent-container() {
     --memory 4G \
     --env TERM \
     --env COLORTERM \
-    --volume "$agent-configuration:$configuration_directory" \
+    --volume "${agent_configuration_volume:-$agent-configuration}:$configuration_directory" \
     --volume "$dotfiles/.agents/skills:${skills_directory}:ro" \
     --volume "$dotfiles/.agents/AGENTS.md:${instructions_file}:ro" \
     --volume "${directory:A}:/data" \
