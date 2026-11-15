@@ -1,0 +1,7 @@
+#:schema https://developers.openai.com/codex/config-schema.json
+
+cli_auth_credentials_store = "file"
+check_for_update_on_startup = false
+
+[projects."/data"]
+trust_level = "trusted"

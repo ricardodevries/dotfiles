@@ -1,0 +1,22 @@
+FROM debian:trixie-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git jq ripgrep \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd -m -u 1000 -s /bin/bash claude \
+ && mkdir -p /data /home/claude/.claude \
+ && chown claude:claude /data /home/claude/.claude
+
+USER claude
+RUN curl -fsSL https://claude.ai/install.sh | bash
+
+USER root
+COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY settings.json statusline-command.sh /etc/claude-container/
+
+ENV PATH=/home/claude/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    HOME=/home/claude \
+    CLAUDE_CONFIG_DIR=/home/claude/.claude
+
+WORKDIR /data
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

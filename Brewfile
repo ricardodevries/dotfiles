@@ -9,8 +9,6 @@ brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 
 cask "appcleaner"
-cask "codex"
-cask "claude-code@latest"
 cask "discord"
 cask "font-symbols-only-nerd-font"
 cask "ghostty"
