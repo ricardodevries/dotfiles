@@ -1,0 +1,56 @@
+{
+  "window.zoomLevel": 2,
+  "workbench.tree.enableStickyScroll": false,
+  "workbench.startupEditor": "none",
+  "editor.lineHeight": 1.65,
+  "editor.minimap.enabled": false,
+  "editor.fontFamily": "MonoLisaCode",
+  "editor.fontSize": 14,
+  "editor.letterSpacing": -1.12,
+  "editor.fontLigatures": "'calt' on, 'liga' on, 'ss01' on, 'ss02' on, 'ss03' on, 'ss07' on, 'ss08' on, 'ss09' on, 'ss11' on, 'ss12' on",
+  "editor.fontVariations": true,
+  "editor.stickyScroll.enabled": false,
+  "editor.smoothScrolling": true,
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": [
+          "comment",
+          "entity.name.type.class",
+          "keyword",
+          "constant",
+          "storage.modifier",
+          "storage.type.class.js",
+        ],
+        "settings": {
+          "fontStyle": "italic",
+        },
+      },
+      {
+        "scope": [
+          "invalid",
+          "keyword.operator",
+          "constant.numeric.css",
+          "keyword.other.unit.px.css",
+          "constant.numeric.decimal.js",
+          "constant.numeric.json",
+        ],
+        "settings": {
+          "fontStyle": "",
+        },
+      },
+    ],
+  },
+  "breadcrumbs.enabled": false,
+  "terminal.integrated.lineHeight": 0,
+  "terminal.integrated.stickyScroll.enabled": false,
+  "terminal.integrated.initialHint": false,
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.eol": "\n",
+  "files.encoding": "utf8",
+  "extensions.ignoreRecommendations": true,
+  "telemetry.feedback.enabled": false,
+  "telemetry.telemetryLevel": "off",
+  "workbench.colorTheme": "Light 2026",
+}

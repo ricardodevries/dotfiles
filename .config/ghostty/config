@@ -1,9 +1,9 @@
 font-family = "MonoLisaCode"
-font-size = 15
+font-size = 15.5
 font-style = Medium
-font-thicken = true
+font-thicken = false
 adjust-cell-width = -10%
-adjust-cell-height = 18%
+adjust-cell-height = 37.5%
 
 window-padding-x = 5
 window-padding-y = 5
@@ -26,6 +26,4 @@ window-save-state = always
 font-feature = -calt
 cursor-style-blink = true
 scrollback-limit = 10485760
-quick-terminal-position = top
-keybind = global:cmd+backquote=toggle_quick_terminal
 shell-integration = zsh

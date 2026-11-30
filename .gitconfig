@@ -1,15 +1,12 @@
 [user]
 	name = Ricardo de Vries
-	email = ricardozegt@gmail.com
+	email = 78354174+ricardodevries@users.noreply.github.com
 [core]
-	excludesfile = /Users/Ricardo/.gitignore_global
+	excludesfile = ~/.gitignore_global
 [init]
 	defaultBranch = main
 [fetch]
 	prune = true
 [credential "https://github.com"]
-	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
-[credential "https://gist.github.com"]
-	helper = 
+	helper =
 	helper = !/opt/homebrew/bin/gh auth git-credential
