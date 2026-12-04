@@ -10,3 +10,6 @@
 [submodule ".config/tmux/plugins/tmux-continuum"]
 	path = .config/tmux/plugins/tmux-continuum
 	url = https://github.com/tmux-plugins/tmux-continuum.git
+[submodule ".config/tmux/plugins/tmux-network-revamped"]
+	path = .config/tmux/plugins/tmux-network-revamped
+	url = https://github.com/tmux-revamped/tmux-network-revamped.git
