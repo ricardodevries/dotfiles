@@ -1,0 +1,22 @@
+FROM debian:trixie-slim
+
+RUN --mount=type=bind,source=container/install-runtime.sh,target=/tmp/install-runtime.sh \
+    sh /tmp/install-runtime.sh
+
+ENV HOME=/home/codex SHELL=/usr/bin/zsh
+ENV PATH=$HOME/.cargo/bin:$HOME/.local/bin:$PATH
+
+RUN --mount=type=bind,source=toolchain.toml,target=/tmp/toolchain.toml \
+    --mount=type=bind,source=container/install-toolchain.sh,target=/tmp/install-toolchain.sh \
+    sh /tmp/install-toolchain.sh codex
+
+RUN curl -fsSL https://chatgpt.com/codex/install.sh -o /tmp/codex-install.sh \
+ && CODEX_HOME=/opt/codex CODEX_INSTALL_DIR=/usr/local/bin CODEX_NON_INTERACTIVE=1 sh /tmp/codex-install.sh \
+ && rm /tmp/codex-install.sh \
+ && setpriv --reuid=codex --regid=codex --init-groups codex --version
+
+COPY container/entrypoint-common.zsh /usr/local/share/agent/
+COPY --chmod=0755 codex/container/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY codex/container/config.toml /etc/codex/defaults.toml
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

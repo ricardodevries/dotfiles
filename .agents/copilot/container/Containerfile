@@ -1,0 +1,23 @@
+FROM debian:trixie-slim
+
+RUN --mount=type=bind,source=container/install-runtime.sh,target=/tmp/install-runtime.sh \
+    sh /tmp/install-runtime.sh
+
+ENV HOME=/home/copilot SHELL=/usr/bin/zsh
+ENV PATH=$HOME/.cargo/bin:$HOME/.local/bin:$PATH \
+    COPILOT_HOME=$HOME/.copilot \
+    COPILOT_AUTO_UPDATE=false
+
+RUN --mount=type=bind,source=toolchain.toml,target=/tmp/toolchain.toml \
+    --mount=type=bind,source=container/install-toolchain.sh,target=/tmp/install-toolchain.sh \
+    sh /tmp/install-toolchain.sh copilot
+
+RUN curl -fsSL https://gh.io/copilot-install -o /tmp/copilot-install.sh \
+ && PREFIX=/usr/local bash /tmp/copilot-install.sh \
+ && rm /tmp/copilot-install.sh \
+ && setpriv --reuid=copilot --regid=copilot --init-groups /usr/local/bin/copilot --version
+
+COPY container/entrypoint-common.zsh /usr/local/share/agent/
+COPY --chmod=0755 copilot/container/entrypoint.sh /usr/local/bin/entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

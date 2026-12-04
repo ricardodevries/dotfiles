@@ -11,6 +11,7 @@
   "editor.fontVariations": true,
   "editor.stickyScroll.enabled": false,
   "editor.smoothScrolling": true,
+  "editor.tabSize": 2,
   "editor.tokenColorCustomizations": {
     "textMateRules": [
       {

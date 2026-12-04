@@ -5,7 +5,7 @@ My personal dotfiles.
 ### Installation
 
 > [!WARNING]
-> Caution: I use dotfiles managed through symlinks. The commands below are required to set them up on a new macOS installation:
+> Run these commands to link the dotfiles on a fresh macOS installation.
 
 ```sh
 brew bundle --file=~/Developer/dotfiles/Brewfile
@@ -23,8 +23,18 @@ ln -sfn ~/Developer/dotfiles/.config/ghostty ~/.config/ghostty
 ln -sfn ~/Developer/dotfiles/.config/vscode/settings.json ~/Library/Application\ Support/Code/User/settings.json
 ```
 
-To apply macOS system preferences:
+Apply the macOS preferences with this command.
 
 ```sh
 ~/Developer/dotfiles/.macos
+```
+
+### macOS Keychain
+
+Store these secrets in the macOS Keychain.
+
+```sh
+security add-generic-password -a "$USER" -s dotfiles-hf-token -w
+security add-generic-password -a "$USER" -s dotfiles-mlx-server-api-key -w
+security add-generic-password -a "$USER" -s dotfiles-vllm-api-key -w
 ```

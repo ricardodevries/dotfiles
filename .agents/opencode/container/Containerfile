@@ -1,0 +1,33 @@
+FROM debian:trixie-slim
+
+RUN --mount=type=bind,source=container/install-runtime.sh,target=/tmp/install-runtime.sh \
+    sh /tmp/install-runtime.sh
+
+ENV HOME=/home/opencode SHELL=/usr/bin/zsh
+ENV PATH=$HOME/.cargo/bin:$HOME/.local/bin:$PATH \
+    XDG_CONFIG_HOME=$HOME/.opencode/config \
+    XDG_DATA_HOME=$HOME/.opencode/data \
+    XDG_STATE_HOME=$HOME/.opencode/state \
+    XDG_CACHE_HOME=$HOME/.opencode/cache \
+    UV_PYTHON_INSTALL_DIR=$HOME/.local/share/uv/python \
+    UV_PYTHON_BIN_DIR=$HOME/.local/bin \
+    OPENCODE_DISABLE_AUTOUPDATE=1
+
+RUN --mount=type=bind,source=toolchain.toml,target=/tmp/toolchain.toml \
+    --mount=type=bind,source=container/install-toolchain.sh,target=/tmp/install-toolchain.sh \
+    sh /tmp/install-toolchain.sh opencode
+
+USER opencode
+RUN curl -fsSL https://opencode.ai/v2/install -o /tmp/opencode-install.sh \
+ && bash /tmp/opencode-install.sh --no-modify-path \
+ && rm /tmp/opencode-install.sh \
+ && mv "$HOME/.opencode/bin/opencode" "$HOME/.local/bin/opencode" \
+ && opencode --version
+USER root
+
+COPY container/entrypoint-common.zsh /usr/local/share/agent/
+COPY --chmod=0755 opencode/container/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY opencode/container/opencode.json /etc/opencode/opencode.json
+COPY opencode/container/searxng-websearch /etc/opencode/plugins/searxng
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

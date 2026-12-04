@@ -5,10 +5,6 @@
   },
   "skipDangerousModePermissionPrompt": true,
   "model": "opus",
-  "statusLine": {
-    "type": "command",
-    "command": "bash /etc/claude-container/statusline-command.sh"
-  },
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,
   "dialogExpiry": "never",

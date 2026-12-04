@@ -1,0 +1,14 @@
+{
+  "name": "opencode-searxng-websearch",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "author": {
+    "name": "Ricardo de Vries",
+    "email": "78354174+ricardodevries@users.noreply.github.com",
+    "url": "https://github.com/ricardodevries"
+  },
+  "exports": {
+    ".": "./index.js"
+  }
+}

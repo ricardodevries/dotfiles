@@ -1,70 +1,62 @@
 mlx-update() {
-  local python="$HOME/.ai/.venv/bin/python"
+	local python="$HOME/.ai/.venv/bin/python"
 
-  "$python" -m pip install --upgrade pip || return 1
-  "$python" -m pip install --upgrade --upgrade-strategy eager \
-    mlx mlx-lm 'mlx-vlm[ui]' huggingface_hub || return 1
-  "$python" -m pip check
-}
-
-_mlx-cache-dir() {
-  local hf_home="${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}"
-
-  printf '%s\n' "${HF_HUB_CACHE:-${HUGGINGFACE_HUB_CACHE:-$hf_home/hub}}"
+	"$python" -m pip install --upgrade pip || return 1
+	"$python" -m pip install --upgrade --upgrade-strategy eager mlx mlx-lm 'mlx-vlm[ui]' huggingface_hub || return 1
+	"$python" -m pip check
 }
 
 mlx-download() {
-  emulate -L zsh
-  unsetopt xtrace
+	emulate -L zsh
+	unsetopt xtrace
 
-  if (($# != 1)) ||
-    [[ ! "$1" =~ '^[[:alnum:]_][[:alnum:]_.-]*/[[:alnum:]_][[:alnum:]_.-]*$' ]]; then
-    echo 'Usage: mlx-download <owner/model>' >&2
-    return 1
-  fi
+	if (($# != 1)) ||
+		[[ ! "$1" =~ '^[[:alnum:]_][[:alnum:]_.-]*/[[:alnum:]_][[:alnum:]_.-]*$' ]]; then
+		echo 'Usage: mlx-download <owner/model>' >&2
+		return 1
+	fi
 
-  local hf="$HOME/.ai/.venv/bin/hf"
-  local cache_dir
-  cache_dir="$(_mlx-cache-dir)" || return 1
+	local hf="$HOME/.ai/.venv/bin/hf"
+	local cache_dir="${HF_HUB_CACHE:-${HUGGINGFACE_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}}"
 
-  local -x HF_TOKEN="$HF_TOKEN"
-  local -x HF_HUB_DISABLE_IMPLICIT_TOKEN=0
-  local -x HF_DEBUG=0
+	_keychain HF_TOKEN dotfiles-hf-token
+	local -x HF_TOKEN="$HF_TOKEN"
+	local -x HF_HUB_DISABLE_IMPLICIT_TOKEN=0
+	local -x HF_DEBUG=0
 
-  "$hf" download "$1" --cache-dir "$cache_dir"
+	"$hf" download "$1" --cache-dir "$cache_dir"
 }
 
 _mlx-models() {
-  emulate -L zsh
+	emulate -L zsh
 
-  local cache_dir
-  cache_dir="$(_mlx-cache-dir)" || return 1
-  local repo snapshot model entry
-  local -a weights snapshots entries=()
+	local cache_dir="${HF_HUB_CACHE:-${HUGGINGFACE_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}}"
+	local repo snapshot model entry
+	local -a weights snapshots entries=()
 
-  for repo in "$cache_dir"/models--*(N/); do
-    snapshots=("$repo"/snapshots/*(N/))
-    if [[ -f "$repo/refs/main" ]]; then
-      snapshots=("$repo/snapshots/$(<"$repo/refs/main")")
-    fi
+	for repo in "$cache_dir"/models--*(N/); do
+		snapshots=("$repo"/snapshots/*(N/))
+		if [[ -f "$repo/refs/main" ]]; then
+			snapshots=("$repo/snapshots/$(<"$repo/refs/main")")
+		fi
 
-    for snapshot in "${snapshots[@]}"; do
-      [[ -f "$snapshot/config.json" ]] || continue
-      weights=("$snapshot"/*.safetensors(N-.))
-      ((${#weights} > 0)) || continue
+		for snapshot in "${snapshots[@]}"; do
+			[[ -f "$snapshot/config.json" ]] || continue
+			weights=("$snapshot"/*.safetensors(N-.))
+			((${#weights} > 0)) || continue
 
-      model="${repo:t}"
-      model="${model#models--}"
-      entry="$(jq --compact-output --exit-status --arg id "${model//--//}" '
+			model="${repo:t}"
+			model="${model#models--}"
+			entry="$(jq --compact-output --exit-status --arg id "${model//--//}" '
         select(type == "object" and (.model_type | type == "string")) |
         {id: $id, config: .}
       ' "$snapshot/config.json" 2>/dev/null)" || continue
-      entries+=("$entry")
-      break
-    done
-  done
+			entries+=("$entry")
+			break
+		done
+	done
 
-  printf '%s\n' "${entries[@]}" | jq --slurp --raw-output --arg target "${1:-}" '
+	printf '%s\n' "${entries[@]}" | jq --slurp --raw-output --arg target "${1:-}" '
     def is_draft:
       .config.model_type | test("mtp|assistant|dflash|eagle|dspark"; "i");
 
@@ -117,87 +109,148 @@ _mlx-models() {
 }
 
 _mlx-select-model() {
-  emulate -L zsh
+	emulate -L zsh
 
-  local title="$1" prompt="$2" models="$3" model
-  local -a menu_items=()
-  local -x DIALOGRC="$HOME/Developer/dotfiles/.config/dialog/mlx.dialogrc"
+	local title="$1" prompt="$2" target="${3:-}" none_label="${4:-}"
+	local models model
+	local -a menu_items
+	local -x DIALOGRC="$DOTFILES/.config/dialog/mlx.dialogrc"
 
-  [[ -n "${4:-}" ]] && menu_items=(None "$4")
-  for model in "${(@f)models}"; do
-    menu_items+=("$model" "")
-  done
+	while true; do
+		models="$(_mlx-models "$target")" || return 1
+		[[ -n "$models" ]] || return 2
 
-  dialog --clear --output-fd 3 --title "$title" \
-    --menu "$prompt" 0 0 12 "${menu_items[@]}" 3>&1 >/dev/tty
+		menu_items=()
+		[[ -n "$none_label" ]] && menu_items=(None "$none_label")
+		for model in "${(@f)models}"; do
+			menu_items+=("$model" "")
+		done
+
+		model="$(dialog --clear --output-fd 3 --title "$title" \
+			--extra-button --extra-label Delete \
+			--menu "$prompt" 0 0 12 "${menu_items[@]}" 3>&1 >/dev/tty)"
+		case $? in
+		0)
+			printf '%s\n' "$model"
+			return 0
+			;;
+		3)
+			if [[ "$model" != None ]]; then
+				_mlx-delete-models "$model" || return 1
+			fi
+			;;
+		*)
+			return 1
+			;;
+		esac
+	done
 }
 
-_mlx-container-url() {
-  if [[ -n "$MLX_SERVER_URL" ]]; then
-    printf '%s\n' "${MLX_SERVER_URL%/}"
-    return 0
-  fi
+_mlx-gateway() {
+	local network
+	network="$(container network inspect default)" || return 1
 
-  local network gateway
-  network="$(container network inspect default)" || return 1
-
-  if ! gateway="$(jq --exit-status --raw-output '
+	if ! jq --exit-status --raw-output '
     .[] |
     select(.id == "default") |
     .status.ipv4Gateway |
     select(type == "string" and length > 0)
-  ' <<<"$network")"; then
-    echo 'Cannot find the default container network gateway.' >&2
-    return 1
-  fi
+  ' <<<"$network"; then
+		echo 'Cannot find the default container network gateway.' >&2
+		return 1
+	fi
+}
 
-  printf 'http://%s:8081\n' "$gateway"
+_mlx-container-url() {
+	if [[ -n "$MLX_SERVER_URL" ]]; then
+		printf '%s\n' "${MLX_SERVER_URL%/}"
+		return 0
+	fi
+
+	local gateway
+	gateway="$(_mlx-gateway)" || return 1
+
+	printf 'http://%s:8081\n' "$gateway"
+}
+
+_mlx-delete-models() {
+	emulate -L zsh
+
+	local model="$1" hf="$HOME/.ai/.venv/bin/hf"
+	local cache_dir drafts id size selected
+	local -a ids items=() targets
+
+	cache_dir="${HF_HUB_CACHE:-${HUGGINGFACE_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}}"
+	drafts="$(_mlx-models "$model")" || return 1
+	ids=("$model" ${(f)drafts})
+
+	for id in "${ids[@]}"; do
+		size="$(du -shL "$cache_dir/models--${id//\//--}/blobs" 2>/dev/null)"
+		size="${${size%%[[:space:]]*}:-unknown size}"
+		if [[ "$id" == "$model" ]]; then
+			items+=("$id" "$size" on)
+		else
+			items+=("$id" "MTP draft, $size" off)
+		fi
+	done
+
+	selected="$(dialog --clear --output-fd 3 --title 'Delete models' \
+		--ok-label Delete --default-button cancel --separate-output \
+		--checklist 'Delete from the Hugging Face cache:' 0 0 12 \
+		"${items[@]}" 3>&1 >/dev/tty)" || return 0
+	targets=(${(f)selected})
+	((${#targets} > 0)) || return 0
+
+	"$hf" cache rm "model/"${^targets} --cache-dir "$cache_dir" --yes >/dev/null || return 1
+
+	for id in "${targets[@]}"; do
+		if [[ -e "$cache_dir/models--${id//\//--}" ]]; then
+			printf 'Could not delete %s.\n' "$id" >&2
+			return 1
+		fi
+	done
 }
 
 _mlx-config-context() {
-  # Cache refs/main identifies the snapshot: verified 2026-11-15.
-  # https://huggingface.co/docs/huggingface_hub/guides/manage-cache
-  local model="$1" config="$1/config.json" cache_dir repo revision
+	local model="$1" config="$1/config.json" cache_dir repo revision
 
-  if [[ ! -f "$config" ]]; then
-    cache_dir="$(_mlx-cache-dir)" || return 1
-    repo="$cache_dir/models--${model//\//--}"
+	if [[ ! -f "$config" ]]; then
+		cache_dir="${HF_HUB_CACHE:-${HUGGINGFACE_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}}"
+		repo="$cache_dir/models--${model//\//--}"
 
-    if [[ ! -f "$repo/refs/main" ]]; then
-      printf 'No local config.json or cached main revision found for %s.\n' "$model" >&2
-      return 1
-    fi
+		if [[ ! -f "$repo/refs/main" ]]; then
+			printf 'No local config.json or cached main revision found for %s.\n' "$model" >&2
+			return 1
+		fi
 
-    revision="$(<"$repo/refs/main")"
-    config="$repo/snapshots/$revision/config.json"
-  fi
+		revision="$(<"$repo/refs/main")"
+		config="$repo/snapshots/$revision/config.json"
+	fi
 
-  # Text-only models can store this at the top level instead of text_config.
-  # Verified 2026-11-15: https://huggingface.co/mlx-community/gpt-oss-120b-MXFP4-Q8/raw/main/config.json
-  jq --exit-status --raw-output '
+	jq --exit-status --raw-output '
     (.text_config.max_position_embeddings // .max_position_embeddings) |
     select(type == "number" and . > 0 and . == floor)
   ' "$config"
 }
 
 _mlx-model-info() {
-  local server_url="$1"
-  local health info model context_window
+	local server_url="$1"
+	local health info model context_window
 
-  if [[ -z "$MLX_VLM_SERVER_API_KEY" ]]; then
-    echo 'Set MLX_VLM_SERVER_API_KEY before using MLX.' >&2
-    return 1
-  fi
+	if [[ -z "$MLX_VLM_SERVER_API_KEY" ]]; then
+		echo 'Set MLX_VLM_SERVER_API_KEY before using MLX.' >&2
+		return 1
+	fi
 
-  if ! health="$(curl --fail --silent --show-error --max-time 2 \
-    --header @- "${server_url%/}/health" \
-    <<<"Authorization: Bearer $MLX_VLM_SERVER_API_KEY")"; then
-    printf 'Cannot reach MLX at %s. Check mlx-start and the API key.\n' "$server_url" >&2
-    return 1
-  fi
+	if ! health="$(curl --fail --silent --show-error --max-time 2 \
+		--header @- "${server_url%/}/health" \
+		<<<"Authorization: Bearer $MLX_VLM_SERVER_API_KEY")"; then
+		printf 'Cannot reach MLX at %s. Check mlx-start and the API key.\n' "$server_url" >&2
+		return 1
+	fi
 
-  if ! info="$(jq --exit-status --compact-output '
-    select(.status == "healthy") |
+	if ! info="$(jq --exit-status --compact-output '
+    select(.status == "healthy" and ((has("model_ready") | not) or .model_ready == true)) |
     {
       model: .loaded_model,
       context_window: (.effective_context_limit // .loaded_context_size),
@@ -205,22 +258,22 @@ _mlx-model-info() {
     } |
     select(.model | type == "string" and length > 0)
   ' <<<"$health")"; then
-    echo 'MLX did not report a ready model.' >&2
-    return 1
-  fi
+		echo 'MLX did not report a ready model.' >&2
+		return 1
+	fi
 
-  if [[ "$(jq --raw-output '.context_window' <<<"$info")" == null ]]; then
-    model="$(jq --raw-output '.model' <<<"$info")" || return 1
-    if ! context_window="$(_mlx-config-context "$model")"; then
-      printf 'Cannot determine the context limit for %s from MLX or its local config.json.\n' \
-        "$model" >&2
-      return 1
-    fi
-    info="$(jq --argjson context "$context_window" \
-      '.context_window = $context' <<<"$info")" || return 1
-  fi
+	if [[ "$(jq --raw-output '.context_window' <<<"$info")" == null ]]; then
+		model="$(jq --raw-output '.model' <<<"$info")" || return 1
+		if ! context_window="$(_mlx-config-context "$model")"; then
+			printf 'Cannot determine the context limit for %s from MLX or its local config.json.\n' \
+				"$model" >&2
+			return 1
+		fi
+		info="$(jq --argjson context "$context_window" \
+			'.context_window = $context' <<<"$info")" || return 1
+	fi
 
-  if ! info="$(jq --exit-status --compact-output '
+	if ! info="$(jq --exit-status --compact-output '
     def token_count: type == "number" and . > 0 and . == floor;
 
     select(.context_window | token_count) |
@@ -235,89 +288,117 @@ _mlx-model-info() {
     ) |
     del(.configured_context_limit)
   ' <<<"$info")"; then
-    echo 'MLX reported an invalid context limit.' >&2
-    return 1
-  fi
+		echo 'MLX reported an invalid context limit.' >&2
+		return 1
+	fi
 
-  printf '%s\n' "$info"
+	printf '%s\n' "$info"
+}
+
+_mlx-rotate-log() {
+	emulate -L zsh
+
+	local log_file="$1"
+	local -i max_bytes="$2" archive_index
+	local -A log_stat
+
+	[[ -f "$log_file" ]] || return 0
+	zmodload -F zsh/stat b:zstat || return 1
+	zstat -H log_stat "$log_file" || return 1
+	((log_stat[size] >= max_bytes)) || return 0
+
+	for ((archive_index = 2; archive_index >= 1; archive_index--)); do
+		if [[ -f "$log_file.$archive_index" ]]; then
+			mv -f "$log_file.$archive_index" "$log_file.$((archive_index + 1))" || return 1
+		fi
+	done
+	cp -p "$log_file" "$log_file.1" || return 1
+	: >|"$log_file"
 }
 
 mlx-start() {
-  local model="${1:-}" draft_model="${2:-}" models
-  local log_file="$HOME/.ai/mlx-server.log"
-  local health_url="http://localhost:8081/health"
-  local health
-  local -A log_stat
-  local -i archive_index
+	local model="${1:-}" draft_model="${2:-}"
+	local log_file="$HOME/.ai/mlx-server.log"
+	local -i log_limit=$((5 * 1024 * 1024))
+	local log_level="${(U)MLX_LOG_LEVEL:-WARNING}"
+	local server_cmd="$HOME/.ai/.venv/bin/mlx_vlm.server"
+	local health_url host health
 
-  if (($# > 2)); then
-    echo 'Usage: mlx-start [model-or-path] [mtp-draft-model-or-path]' >&2
-    return 1
-  fi
+	if (($# > 2)); then
+		echo 'Usage: mlx-start [model-or-path] [mtp-draft-model-or-path]' >&2
+		return 1
+	fi
 
-  if [[ -z "$MLX_VLM_SERVER_API_KEY" ]]; then
-    echo 'Set MLX_VLM_SERVER_API_KEY before running mlx-start.' >&2
-    return 1
-  fi
+	if [[ ! -x "$server_cmd" ]]; then
+		printf 'Cannot find %s. Run mlx-update to install mlx-vlm.\n' "$server_cmd" >&2
+		return 1
+	fi
 
-  if tmux -L mlx has-session -t '=mlx' 2>/dev/null; then
-    echo "The mlx session already exists. Run: tmux -L mlx attach -t '=mlx'" >&2
-    return 1
-  fi
+	host="$(_mlx-gateway)" || return 1
+	health_url="http://$host:8081/health"
 
-  if curl --silent --max-time 2 --output /dev/null "$health_url"; then
-    printf 'A server already responds at %s. Stop it before running mlx-start.\n' "$health_url" >&2
-    return 1
-  fi
+	if ! ifconfig 2>/dev/null | grep -Fq "inet $host "; then
+		printf 'The gateway %s is not assigned to a host interface, so the server cannot bind to it.\n' "$host" >&2
+		echo 'Start the container system and a container on the default network (container system start), then retry.' >&2
+		return 1
+	fi
 
-  if [[ -z "$model" ]]; then
-    if [[ ! -t 0 || ! -t 1 ]]; then
-      echo 'Use mlx-start in a terminal to pick a model, or pass a model as an argument.' >&2
-      return 1
-    fi
+	_keychain MLX_VLM_SERVER_API_KEY dotfiles-mlx-server-api-key
+	_keychain HF_TOKEN dotfiles-hf-token
 
-    models="$(_mlx-models)" || return 1
-    if [[ -z "$models" ]]; then
-      echo 'No cached main models with valid config.json and safetensors weights found. Pass a local model path to mlx-start.' >&2
-      return 1
-    fi
+	if [[ -z "$MLX_VLM_SERVER_API_KEY" ]]; then
+		echo 'Set MLX_VLM_SERVER_API_KEY before running mlx-start.' >&2
+		return 1
+	fi
 
-    model="$(_mlx-select-model \
-      'MLX model' 'Choose an installed model:' "$models")" || return 1
-    models="$(_mlx-models "$model")" || return 1
-    draft_model=''
+	if tmux -L mlx has-session -t '=mlx' 2>/dev/null; then
+		echo "The mlx session already exists. Run: tmux -L mlx attach -t '=mlx'" >&2
+		return 1
+	fi
 
-    if [[ -n "$models" ]]; then
-      draft_model="$(_mlx-select-model 'MTP draft model' \
-        "Matching installed MTP drafts for $model:" "$models" 'No draft model')" || return 1
-      [[ "$draft_model" == None ]] && draft_model=''
-    else
-      printf 'No matching installed MTP draft found for %s; starting without one.\n' "$model"
-    fi
-  fi
+	if curl --silent --max-time 2 --output /dev/null "$health_url"; then
+		printf 'A server already responds at %s. Stop it before running mlx-start.\n' "$health_url" >&2
+		return 1
+	fi
 
-  mkdir -p "${log_file:h}" || return 1
+	if [[ -z "$model" ]]; then
+		if [[ ! -t 0 || ! -t 1 ]]; then
+			echo 'Use mlx-start in a terminal to pick a model, or pass a model as an argument.' >&2
+			return 1
+		fi
 
-  if [[ -f "$log_file" ]]; then
-    zmodload -F zsh/stat b:zstat || return 1
-    zstat -H log_stat "$log_file" || return 1
-    if ((log_stat[size] >= 10 * 1024 * 1024)); then
-      for ((archive_index = 2; archive_index >= 1; archive_index--)); do
-        if [[ -f "$log_file.$archive_index" ]]; then
-          mv -f "$log_file.$archive_index" \
-            "$log_file.$((archive_index + 1))" || return 1
-        fi
-      done
-      mv -f "$log_file" "$log_file.1" || return 1
-    fi
-  fi
+		model="$(_mlx-select-model 'MLX model' 'Choose an installed model:')"
+		case $? in
+		0) ;;
+		2)
+			echo 'No cached main models with valid config.json and safetensors weights found. Pass a local model path to mlx-start.' >&2
+			return 1
+			;;
+		*) return 1 ;;
+		esac
 
-  printf '\nStarting MLX model: %s\n' "$model" >>"$log_file" || return 1
+		draft_model="$(_mlx-select-model 'MTP draft model' \
+			"Matching installed MTP drafts for $model:" "$model" 'No draft model')"
+		case $? in
+		0) [[ "$draft_model" == None ]] && draft_model='' ;;
+		2) printf 'No matching installed MTP draft found for %s; starting without one.\n' "$model" ;;
+		*) return 1 ;;
+		esac
+	fi
 
-  # Keep MLX separate from interactive tmux sessions and their configuration.
-  tmux -L mlx -f /dev/null new-session -d -s mlx \
-    -e "MLX_VLM_SERVER_API_KEY=$MLX_VLM_SERVER_API_KEY" \
-    zsh -fc '
+	mkdir -p "${log_file:h}" || return 1
+	_mlx-rotate-log "$log_file" "$log_limit" || return 1
+
+	printf '\nStarting MLX model: %s\n' "$model" >>"$log_file" || return 1
+
+	local -a server_environment=(-e "MLX_VLM_SERVER_API_KEY=$MLX_VLM_SERVER_API_KEY")
+	if [[ -n "$HF_TOKEN" ]]; then
+		server_environment+=(-e "HF_TOKEN=$HF_TOKEN")
+	fi
+
+	tmux -L mlx -f /dev/null new-session -d -s mlx \
+		"${server_environment[@]}" \
+		zsh -fc '
       tmux -L mlx set-option -p remain-on-exit on || exit 1
 
       local -a draft_options=()
@@ -325,72 +406,87 @@ mlx-start() {
         draft_options=(--draft-model "$2" --draft-kind mtp)
       fi
 
-      PYTHONUNBUFFERED=1 exec "$HOME/.ai/.venv/bin/mlx_vlm.server" \
+      PYTHONUNBUFFERED=1 exec "$4" \
         --model "$1" \
         "${draft_options[@]}" \
-        --host 0.0.0.0 \
+        --host "$6" \
         --port 8081 \
         --trust-remote-code \
-        --enable-thinking >>"$3" 2>&1
-    ' mlx-server "$model" "$draft_model" "$log_file" || return 1
+        --enable-thinking \
+        --log-level "$5" >>"$3" 2>&1
+    ' mlx-server "$model" "$draft_model" "$log_file" "$server_cmd" "$log_level" "$host" || return 1
 
-  printf 'Waiting for %s. Log: %s\n' "$model" "$log_file"
-  local -i deadline=$((SECONDS + 300))
+	if ! tmux -L mlx new-window -d -t '=mlx:' -n log-cap \
+		zsh -fc "$(typeset -f _mlx-rotate-log)"'
+      while sleep 30; do
+        if ! _mlx-rotate-log "$1" "$2"; then
+          print -r -- "mlx log-cap: rotation failed; the log is no longer capped." >>"$1"
+          exit 1
+        fi
+      done
+    ' mlx-log-cap "$log_file" "$log_limit"; then
+		echo 'Could not start the MLX log size watcher. Stopping the server.' >&2
+		tmux -L mlx kill-session -t '=mlx'
+		return 1
+	fi
 
-  while ((SECONDS < deadline)); do
-    if ! tmux -L mlx has-session -t '=mlx' 2>/dev/null ||
-      [[ $(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_dead}') == 1 ]]; then
-      printf 'mlx-server exited before becoming ready. Read: %s\n' "$log_file" >&2
-      return 1
-    fi
+	printf 'Waiting for %s. Log: %s\n' "$model" "$log_file"
+	local -i deadline=$((SECONDS + 300))
 
-    if health="$(curl --fail --silent --max-time 2 --header @- "$health_url" \
-      <<<"Authorization: Bearer $MLX_VLM_SERVER_API_KEY")"; then
-      if jq --exit-status --arg model "$model" \
-        '.status == "healthy" and .loaded_model == $model' \
-        <<<"$health" >/dev/null 2>&1; then
-        printf 'MLX is ready with %s. Log: %s\n' "$model" "$log_file"
-        return 0
-      fi
-    elif [[ $? == 22 ]]; then
-      printf 'The MLX health request was rejected. Check the API key and log: %s\n' \
-        "$log_file" >&2
-      return 1
-    fi
-    sleep 2
-  done
+	while ((SECONDS < deadline)); do
+		if ! tmux -L mlx has-session -t '=mlx' 2>/dev/null ||
+			[[ $(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_dead}') == 1 ]]; then
+			printf 'mlx-server exited before becoming ready. Read: %s\n' "$log_file" >&2
+			return 1
+		fi
 
-  printf 'MLX was not ready after five minutes. Check the mlx session and log: %s\n' \
-    "$log_file" >&2
-  return 1
+		if health="$(curl --fail --silent --max-time 2 --header @- "$health_url" \
+			<<<"Authorization: Bearer $MLX_VLM_SERVER_API_KEY")"; then
+			if jq --exit-status --arg model "$model" \
+				'.status == "healthy" and .loaded_model == $model and
+				 ((has("model_ready") | not) or .model_ready == true)' \
+				<<<"$health" >/dev/null 2>&1; then
+				printf 'MLX is ready with %s. Log: %s\n' "$model" "$log_file"
+				return 0
+			fi
+		elif [[ $? == 22 ]]; then
+			printf 'The MLX health request was rejected. Check the API key and log: %s\n' \
+				"$log_file" >&2
+			return 1
+		fi
+		sleep 2
+	done
+
+	printf 'MLX was not ready after five minutes. Check the mlx session and log: %s\n' \
+		"$log_file" >&2
+	return 1
 }
 
 mlx-stop() {
-  local pane_dead server_pid
-  local -i deadline=$((SECONDS + 60))
+	local pane_dead server_pid
+	local -i deadline=$((SECONDS + 60))
 
-  if ! tmux -L mlx has-session -t '=mlx' 2>/dev/null; then
-    echo 'The MLX session is not running.'
-    return 0
-  fi
+	if ! tmux -L mlx has-session -t '=mlx' 2>/dev/null; then
+		echo 'The MLX session is not running.'
+		return 0
+	fi
 
-  pane_dead="$(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_dead}')" || return 1
-  if [[ "$pane_dead" != 1 ]]; then
-    server_pid="$(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_pid}')" || return 1
+	pane_dead="$(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_dead}')" || return 1
+	if [[ "$pane_dead" != 1 ]]; then
+		server_pid="$(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_pid}')" || return 1
 
-    # exec makes MLX the pane process; SIGTERM requests graceful shutdown.
-    kill -TERM "$server_pid" || return 1
-  fi
+		kill -TERM "$server_pid" || return 1
+	fi
 
-  while ((SECONDS < deadline)); do
-    pane_dead="$(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_dead}')" || return 1
-    if [[ "$pane_dead" == 1 ]]; then
-      tmux -L mlx kill-session -t '=mlx'
-      return $?
-    fi
-    sleep 1
-  done
+	while ((SECONDS < deadline)); do
+		pane_dead="$(tmux -L mlx display-message -p -t '=mlx:0.0' '#{pane_dead}')" || return 1
+		if [[ "$pane_dead" == 1 ]]; then
+			tmux -L mlx kill-session -t '=mlx'
+			return $?
+		fi
+		sleep 1
+	done
 
-  echo 'MLX has not exited after one minute. Leaving its tmux session intact. Check ~/.ai/mlx-server.log.' >&2
-  return 1
+	echo 'MLX has not exited after one minute. Leaving its tmux session intact. Check ~/.ai/mlx-server.log.' >&2
+	return 1
 }
