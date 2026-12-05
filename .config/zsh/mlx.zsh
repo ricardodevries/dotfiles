@@ -235,17 +235,28 @@ _mlx-config-context() {
 
 _mlx-model-info() {
 	local server_url="$1"
-	local health info model context_window
+	local url health info model context_window
+	local -a probe_urls=("$server_url")
 
 	if [[ -z "$MLX_VLM_SERVER_API_KEY" ]]; then
 		echo 'Set MLX_VLM_SERVER_API_KEY before using MLX.' >&2
 		return 1
 	fi
 
-	if ! health="$(curl --fail --silent --show-error --max-time 2 \
-		--header @- "${server_url%/}/health" \
-		<<<"Authorization: Bearer $MLX_VLM_SERVER_API_KEY")"; then
-		printf 'Cannot reach MLX at %s. Check mlx-start and the API key.\n' "$server_url" >&2
+	if [[ -z "${MLX_SERVER_URL:-}" ]]; then
+		probe_urls=(http://127.0.0.1:8081 "$server_url")
+	fi
+
+	for url in "${probe_urls[@]}"; do
+		if health="$(curl --fail --silent --max-time 2 --header @- "${url%/}/health" \
+			<<<"Authorization: Bearer $MLX_VLM_SERVER_API_KEY")"; then
+			break
+		fi
+		health=''
+	done
+
+	if [[ -z "$health" ]]; then
+		printf 'Cannot read MLX health at %s. Check mlx-start and the API key.\n' "${(j: or :)probe_urls}" >&2
 		return 1
 	fi
 
@@ -322,7 +333,7 @@ mlx-start() {
 	local -i log_limit=$((5 * 1024 * 1024))
 	local log_level="${(U)MLX_LOG_LEVEL:-WARNING}"
 	local server_cmd="$HOME/.ai/.venv/bin/mlx_vlm.server"
-	local health_url host health
+	local host=0.0.0.0 health_host=127.0.0.1 gateway health_url health
 
 	if (($# > 2)); then
 		echo 'Usage: mlx-start [model-or-path] [mtp-draft-model-or-path]' >&2
@@ -334,14 +345,13 @@ mlx-start() {
 		return 1
 	fi
 
-	host="$(_mlx-gateway)" || return 1
-	health_url="http://$host:8081/health"
-
-	if ! ifconfig 2>/dev/null | grep -Fq "inet $host "; then
-		printf 'The gateway %s is not assigned to a host interface, so the server cannot bind to it.\n' "$host" >&2
-		echo 'Start the container system and a container on the default network (container system start), then retry.' >&2
-		return 1
+	# The gateway may appear only after the first container starts.
+	if gateway="$(_mlx-gateway 2>/dev/null)" &&
+		ifconfig -a 2>/dev/null | awk -v "gateway=$gateway" '$1 == "inet" && $2 == gateway { found = 1 } END { exit !found }'; then
+		host="$gateway"
+		health_host="$gateway"
 	fi
+	health_url="http://$health_host:8081/health"
 
 	_keychain MLX_VLM_SERVER_API_KEY dotfiles-mlx-server-api-key
 	_keychain HF_TOKEN dotfiles-hf-token
