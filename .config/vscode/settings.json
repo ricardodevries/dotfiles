@@ -1,5 +1,6 @@
 {
   "window.zoomLevel": 2,
+  "chat.disableAIFeatures": true,
   "workbench.tree.enableStickyScroll": false,
   "workbench.startupEditor": "none",
   "editor.lineHeight": 1.65,
